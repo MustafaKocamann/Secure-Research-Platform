@@ -32,3 +32,7 @@ isteği yönlendirip uygulamay gönderecek. Eğer Pyrit'ten geliyorsa onu Pyrit 
 - Eval için de LLM as a Judge, relevance, completeness, quality ve halüsinasyon testleri yapılack.
 
 - Observability için Langsmith kullanılacak
+
+
+- AWS CLI yüklendi ve config yapıldı, aws üzerinden iam user, access key oluşturuldu
+
