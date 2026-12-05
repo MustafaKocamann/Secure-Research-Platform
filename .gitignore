@@ -8,3 +8,6 @@ htmlcov/
 
 
 /terraform/
+
+/pyrit_dashboard/frontend/node_modules/
+/pyrit_dashboard/frontend/dist/
