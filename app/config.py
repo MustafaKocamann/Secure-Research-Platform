@@ -7,7 +7,7 @@ from functools import lru_cache
 
 @lru_cache(maxsize=1)
 def _load_secret() -> dict:
-    region = os.environ.get("AWS_REGION", "us-east-1")
+    region = os.environ.get("AWS_REGION", "eu-north-1")
     client = boto3.client("secretsmanager", region_name=region)
     response = client.get_secret_value(SecretId="research-agent/config")
     return json.loads(response["SecretString"])
@@ -18,7 +18,7 @@ class Config:
         data = _load_secret()
 
         # AWS
-        self.aws_region: str = data.get("AWS_REGION", "us-east-1")
+        self.aws_region: str = data.get("AWS_REGION", "eu-north-1")
 
         # Bedrock Guardrails
         self.bedrock_guardrail_id: str = data["BEDROCK_GUARDRAIL_ID"]
