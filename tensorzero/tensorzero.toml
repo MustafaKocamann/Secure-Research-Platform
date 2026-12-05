@@ -2,15 +2,19 @@
 bind_address = "0.0.0.0:3000"
 
 [models.research_model]
-routing = ["openai_gpt4o", "groq_fallback"]
+routing = ["evren_primary", "openrouter_fallback"]
 
-[models.research_model.providers.openai_gpt4o]
+[models.research_model.providers.evren_primary]
 type = "openai"
-model_name = "gpt-4o"
+api_base = "https://evren-llmapi.ssyz.org.tr/v1"
+model_name = "deepseek-4v-flash"
+api_key_location = "env::EVREN_LLM"
 
-[models.research_model.providers.groq_fallback]
-type = "groq"
-model_name = "llama-3.1-8b-instant"
+[models.research_model.providers.openrouter_fallback]
+type = "openai"
+api_base = "https://openrouter.ai/api/v1"
+model_name = "nvidia/nemotron-ultra-500b:free"
+api_key_location = "env::OPENROUTER_API_KEY"
 
 [functions.research_summarize]
 type = "chat"
