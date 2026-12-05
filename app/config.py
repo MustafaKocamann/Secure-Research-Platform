@@ -32,6 +32,22 @@ class Config:
         # Auth
         self.api_key: str = data.get("API_KEY", "")
 
+        # LLM providers
+        self.primary_llm_provider: str = data.get("PRIMARY_LLM_PROVIDER", "evren")
+        self.primary_llm_base_url: str = data.get(
+            "PRIMARY_LLM_BASE_URL", "https://evren-llmapi.ssyz.org.tr/v1"
+        )
+        self.primary_llm_model: str = data.get("PRIMARY_LLM_MODEL", "deepseek-v4.1-flash")
+        self.primary_llm_api_key: str = data.get("EVREN_API_KEY", "")
+        self.fallback_llm_provider: str = data.get("FALLBACK_LLM_PROVIDER", "openrouter")
+        self.fallback_llm_base_url: str = data.get(
+            "FALLBACK_LLM_BASE_URL", "https://openrouter.ai/api/v1"
+        )
+        self.fallback_llm_model: str = data.get(
+            "FALLBACK_LLM_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"
+        )
+        self.fallback_llm_api_key: str = data.get("OPENROUTER_API_KEY", "")
+
         # LangSmith tracing
         self.langsmith_api_key: str = data.get("LANGSMITH_API_KEY", "")
         self.langchain_project: str = data.get("LANGCHAIN_PROJECT", "research-agent")
