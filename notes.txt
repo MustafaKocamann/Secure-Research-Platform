@@ -1,0 +1,34 @@
+System Desing
+- User send a request önce bu AWS Load Balancer'a gidecek. Birincisi uygulamanız çalışıyor olacak. Araştırma,caching,l
+long term memory burada olacak. 
+
+- Çalışmakta olan diğer bir şey ise Pyrit Dashboard olacak. Lod Balancer bu istemin nerden geldiğini tespit edecek. İstek uygulamadan geliyorsa
+isteği yönlendirip uygulamay gönderecek. Eğer Pyrit'ten geliyorsa onu Pyrit Dashboard'a gönderecek
+
+- Authentication Serverımız olacak. AWS IAM, Secret Manager'da Authentication doğrulama key depolayacağız. 
+
+- Redis aracılığıyla Rate Limiting de uygulayacağız. Redis ayrıca caching, STM için de kullanılacak. 
+
+- Ayrıca Bedrock Guardrails kullanacağız. 
+
+- LTM için de PostgreSQL ve pgvector(for embeddings) kullanılacak.
+
+- Uygulamada 4 tane agent olacak ve framework Langgraph olacak. 
+
+- İlk agent (search agent), ikincisi ( summarize agent), üçüncüsü ( writer agent (main agent)), dördüncüsü critic agent olacak ( raporun standartlara uygunluğunu kontrol edecek.)
+
+- Herhangi bir işin başarısız olması durumunda fail retry mekanizmasını uygulayacağız.
+
+- Input, output Guardrails uygulayacağız. 
+
+- LLM Gateway olarak TensorZero kullanılacak.
+
+- embedding olarak jina embedding ya da google embedding kullanılacak.
+
+- Her şeyi yapılandırmak için TerraForm kullanılacak. ( EventBridge, ElasticCache, S3 lock, subnets, ALB, )
+
+- CI CD için github kullanacağız
+
+- Eval için de LLM as a Judge, relevance, completeness, quality ve halüsinasyon testleri yapılack.
+
+- Observability için Langsmith kullanılacak
