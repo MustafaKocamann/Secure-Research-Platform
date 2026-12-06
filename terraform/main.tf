@@ -817,7 +817,7 @@ resource "aws_ecs_service" "app" {
     container_port   = 8000
   }
   lifecycle {
-    ignore_changes = [desired_count] # auto-scaling manages this
+    ignore_changes = [desired_count, task_definition]
   }
 }
 
@@ -836,6 +836,9 @@ resource "aws_ecs_service" "pyrit" {
     target_group_arn = aws_lb_target_group.pyrit.arn
     container_name   = "pyrit"
     container_port   = 8001
+  }
+  lifecycle {
+    ignore_changes = [task_definition]
   }
 }
 
