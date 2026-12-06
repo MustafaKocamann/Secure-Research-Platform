@@ -1,0 +1,16 @@
+**
+!pyproject.toml
+!uv.lock
+!app/
+!app/**
+app/__pycache__/
+!pyrit_dashboard/
+!pyrit_dashboard/frontend/
+!pyrit_dashboard/frontend/index.html
+!pyrit_dashboard/frontend/research.html
+!pyrit_dashboard/frontend/package.json
+!pyrit_dashboard/frontend/package-lock.json
+!pyrit_dashboard/frontend/tsconfig.json
+!pyrit_dashboard/frontend/vite.config.ts
+!pyrit_dashboard/frontend/src/
+!pyrit_dashboard/frontend/src/**

@@ -5,7 +5,7 @@ WORKDIR /frontend
 COPY pyrit_dashboard/frontend/package.json pyrit_dashboard/frontend/package-lock.json ./
 RUN npm ci
 
-COPY pyrit_dashboard/frontend/index.html pyrit_dashboard/frontend/tsconfig.json pyrit_dashboard/frontend/vite.config.ts ./
+COPY pyrit_dashboard/frontend/index.html pyrit_dashboard/frontend/research.html pyrit_dashboard/frontend/tsconfig.json pyrit_dashboard/frontend/vite.config.ts ./
 COPY pyrit_dashboard/frontend/src ./src
 RUN npm run build
 

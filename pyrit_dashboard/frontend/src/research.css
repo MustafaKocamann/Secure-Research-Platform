@@ -1,0 +1,138 @@
+.topbar-actions { display: flex; flex: none; align-items: center; gap: 11px; }
+.access-button { min-height: 36px; }
+.research-grid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(256px, 1fr); align-items: start; gap: 20px; }
+.research-aside { display: grid; gap: 16px; min-width: 0; }
+.panel-body { padding: 19px 21px; }
+.form-stack { display: grid; gap: 21px; }
+.form-stack.compact { gap: 11px; }
+.form-stack.compact > button { justify-self: start; }
+.field { display: grid; gap: 8px; min-width: 0; font-size: 13px; font-weight: 650; }
+.field input, .field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid #c9d5cb;
+  border-radius: 7px;
+  color: var(--text);
+  background: #fbfcfa;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.field textarea { min-height: 135px; resize: vertical; }
+.field textarea::placeholder { color: var(--subtle); }
+.field input[aria-invalid="true"] { border-color: var(--coral); }
+.field-hint, .form-footer p, .support-text { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.field-error { grid-column: 1 / -1; color: var(--coral); font-size: 13px; line-height: 1.45; }
+
+.format-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.format-field legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 650; }
+.format-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.format-option { position: relative; min-width: 0; cursor: pointer; }
+.format-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.format-option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 45px;
+  padding: 6px 8px;
+  border: 1px solid #ccd7ce;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.format-option input:checked + span { border-color: #668c74; background: var(--accent-bg); color: var(--accent); }
+.format-option input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.format-option:hover span { border-color: #668c74; }
+.optional-session { border-top: 1px solid var(--soft-line); padding-top: 10px; }
+.optional-session summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 37px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  list-style: none;
+}
+.optional-session summary::-webkit-details-marker { display: none; }
+.optional-session summary span { color: var(--subtle); font-size: 12px; font-weight: 500; }
+.optional-session summary svg { margin-left: auto; color: var(--muted); }
+.optional-session[open] summary svg { transform: rotate(180deg); }
+.optional-session .field { padding-top: 8px; }
+.form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 11px 18px;
+  padding: 14px 21px;
+  border-top: 1px solid var(--soft-line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: #f9fbf8;
+}
+
+.current-job .empty-state { justify-items: start; text-align: left; min-height: 169px; }
+.session-card .panel-body, .job-body { display: grid; justify-items: start; gap: 11px; }
+.job-status { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 680; }
+.job-status .status-dot { color: var(--accent); }
+.job-topic { overflow-wrap: anywhere; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.copy-id { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; }
+.copy-id code { color: var(--muted); font-family: var(--mono); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.copy-id .button { min-height: 31px; width: 32px; }
+.lookup-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 11px; max-width: 780px; }
+.lookup-form .button { min-height: 43px; }
+.track-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 13px 21px; }
+.track-status .support-text { flex-basis: 100%; }
+.track-status .job-status { margin-bottom: 3px; }
+.report-grid { grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); }
+.report-body h3 { margin-bottom: 16px; font-size: clamp(19px, 2.4vw, 27px); font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.report-text, .diff-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-text { color: #32473c; font: 15px/1.68 "Segoe UI", system-ui, sans-serif; }
+.diff-text { max-height: 520px; overflow: auto; padding: 16px 21px; color: #32473c; font: 12px/1.65 var(--mono); }
+.export-actions { display: grid; gap: 8px; }
+.export-actions .button { justify-content: flex-start; }
+.score-list + .panel-body { padding-top: 4px; }
+.session-content { padding-block: 10px; }
+.message-list { display: grid; gap: 10px; margin: 0; padding: 0 21px 20px; list-style: none; }
+.message-list li { border: 1px solid var(--soft-line); border-radius: 7px; padding: 13px 14px; background: #f9fbf8; }
+.message-list h3 { margin-bottom: 6px; color: var(--accent); font-size: 13px; font-weight: 650; }
+.message-list p { font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.access-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 0;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 36px #11281b33;
+}
+.access-dialog::backdrop { background: #11281b70; }
+.dialog-body { display: grid; gap: 14px; padding: 18px 21px; }
+.dialog-body p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 9px; padding: 13px 21px; border-top: 1px solid var(--soft-line); }
+.dialog-actions:empty { display: none; }
+
+@media (max-width: 720px) {
+  .research-grid, .report-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+@media (max-width: 620px) {
+  .panel-body, .form-footer, .track-status, .diff-text, .message-list, .dialog-body, .dialog-actions { padding-inline: 14px; }
+  .topbar-actions { gap: 6px; }
+  .access-button { min-height: 40px; padding-inline: 8px; }
+  .field input, .field textarea { font-size: 16px; }
+  .lookup-form { grid-template-columns: minmax(0, 1fr); }
+  .lookup-form .button { justify-self: start; }
+  .copy-id .button { width: 42px; min-height: 42px; }
+}
+
+@media (max-width: 390px) {
+  .form-footer { flex-wrap: wrap; }
+  .form-footer .button { margin-left: auto; }
+  .health-status { padding-inline: 7px; }
+}

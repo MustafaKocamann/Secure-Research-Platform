@@ -4,9 +4,11 @@ import logging
 import traceback
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Depends
-from fastapi.responses import Response, RedirectResponse
+from fastapi.responses import FileResponse, Response, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import redis.asyncio as aioredis
 
@@ -141,6 +143,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Research Agent API", lifespan=lifespan)
+FRONTEND_DIST = Path(__file__).resolve().parents[1] / "pyrit_dashboard" / "frontend" / "dist"
+if (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="research-assets")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -155,9 +161,17 @@ class ResearchRequest(BaseModel):
     output_format: str = "text"
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 async def frontend():
-    return RedirectResponse(url="/docs")
+    index = FRONTEND_DIST / "research.html"
+    if not index.is_file():
+        return RedirectResponse(url="/docs")
+    return FileResponse(index, headers={
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @app.get("/health")

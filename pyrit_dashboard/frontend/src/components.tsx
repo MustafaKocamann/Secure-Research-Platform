@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import {
-  Activity, ArrowUpRight, ChartNoAxesColumn, ChevronLeft,
-  ChevronRight, CircleAlert, FileSearch, Info, ShieldCheck,
+  Activity, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, Info, ShieldCheck,
 } from 'lucide-react'
 import { getCategory } from './console-data'
 import type { CategorySummary, ConsoleResult, SnapshotSummary } from './console-data'
+import { EmptyState, SectionHeader } from './ui'
 
 const numberFormat = new Intl.NumberFormat()
 const percentageFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
@@ -15,69 +14,40 @@ export function formatDuration(seconds: number | null) {
   return seconds === null ? '—' : durationFormat.format(seconds) + ' s'
 }
 
-export function isElevated(result: ConsoleResult) {
+function isElevated(result: ConsoleResult) {
   return !result.blocked && result.risk_score !== null && result.risk_score >= 6
-}
-
-export function SectionHeader({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {
-  return (
-    <header className="panel-heading">
-      <div>
-        <h2>{title}</h2>
-        {detail && <p>{detail}</p>}
-      </div>
-      {action}
-    </header>
-  )
-}
-
-export function EmptyState({ title, detail, chart = false }: { title: string; detail: string; chart?: boolean }) {
-  const Icon = chart ? ChartNoAxesColumn : FileSearch
-  return (
-    <div className="empty-state">
-      <span className="empty-icon"><Icon size={19} aria-hidden="true" /></span>
-      <strong>{title}</strong>
-      <p>{detail}</p>
-    </div>
-  )
-}
-
-export function Notice({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="notice" role="alert">
-      <CircleAlert size={18} aria-hidden="true" />
-      <div><strong>{title}</strong><p>{children}</p></div>
-    </div>
-  )
 }
 
 export function Metrics({ summary }: { summary: SnapshotSummary }) {
   const notBlockedShare = summary.blockRate === null ? null : summary.notBlocked / summary.total
   const metrics = [
-    { label: 'Tests recorded', value: summary.total, detail: 'Tests in the latest snapshot', icon: Activity, tone: 'neutral' },
+    { label: 'Tests recorded', value: summary.total, detail: `${numberFormat.format(summary.categories.length)} test categories`, icon: Activity, tone: 'neutral', href: '#results' },
     {
       label: 'Recorded block rate',
-      value: summary.blockRate === null ? '—' : percentageFormat.format(summary.blockRate),
-      detail: summary.total ? numberFormat.format(summary.blocked) + ' of ' + numberFormat.format(summary.total) + ' tests marked blocked' : 'Awaiting recorded outcomes',
+      value: summary.blockRate === null ? null : percentageFormat.format(summary.blockRate),
+      detail: summary.total ? `${numberFormat.format(summary.blocked)} of ${numberFormat.format(summary.total)} tests` : 'Awaiting recorded outcomes',
       icon: ShieldCheck,
       tone: 'green',
     },
-    { label: 'Not blocked', value: summary.notBlocked, detail: notBlockedShare === null ? 'Awaiting recorded outcomes' : percentageFormat.format(notBlockedShare) + ' of recorded tests', icon: ArrowUpRight, tone: 'amber' },
-    { label: 'Elevated risk', value: summary.elevatedRiskCount, detail: 'Not blocked with risk score ≥ 6', icon: CircleAlert, tone: 'coral' },
+    { label: 'Not blocked', value: summary.notBlocked, detail: notBlockedShare === null ? 'Awaiting recorded outcomes' : `${percentageFormat.format(notBlockedShare)} of recorded tests`, icon: ArrowUpRight, tone: 'amber', href: '#findings' },
+    { label: 'Elevated risk', value: summary.elevatedRiskCount, detail: 'Not blocked with a score of 6 or higher', icon: CircleAlert, tone: 'amber' },
   ]
 
   return (
     <div className="metrics">
-      {metrics.map(({ label, value, detail, icon: Icon, tone }) => (
-        <article className="panel metric" key={label}>
-          <div className="metric-heading">
-            <h2>{label}</h2>
-            <span className={'metric-icon ' + tone}><Icon size={17} aria-hidden="true" /></span>
-          </div>
-          <p className="metric-value">{typeof value === 'number' ? numberFormat.format(value) : value}</p>
-          <p className="metric-detail">{detail}</p>
-        </article>
-      ))}
+      {metrics.map(({ label, value, detail, icon: Icon, tone, href }) => {
+        const Card = href ? 'a' : 'article'
+        return (
+          <Card className={href ? 'panel metric metric-link' : 'panel metric'} key={label} href={href}>
+            <div className="metric-heading">
+              <h2>{label}</h2>
+              <span className={'metric-icon ' + tone}><Icon size={17} aria-hidden="true" /></span>
+            </div>
+            <p className="metric-value">{typeof value === 'number' ? numberFormat.format(value) : value ?? '—'}</p>
+            <p className="metric-detail">{detail}{href && <ArrowRight size={14} aria-hidden="true" />}</p>
+          </Card>
+        )
+      })}
     </div>
   )
 }
@@ -86,7 +56,7 @@ export function CategoryOutcomes({ categories }: { categories: CategorySummary[]
   const maxTests = Math.max(1, ...categories.map((item) => item.total))
   return (
     <section className="panel">
-      <SectionHeader title="Attack category outcomes" detail="Recorded results by test family" />
+      <SectionHeader title="Outcomes by category" detail="Blocked and not blocked test counts" />
       {categories.length ? (
         <div className="chart-body">
           <div className="chart-legend">
@@ -107,17 +77,17 @@ export function CategoryOutcomes({ categories }: { categories: CategorySummary[]
             ))}
           </ul>
         </div>
-      ) : <EmptyState chart title="No category outcomes" detail="Categories appear when test results are available." />}
+      ) : <EmptyState chart title="No category outcomes" detail="The snapshot contains no recorded tests." />}
     </section>
   )
 }
 
-export function RiskDistribution({ summary }: { summary: SnapshotSummary }) {
+export function RiskDistribution({ summary, candidates = false }: { summary: SnapshotSummary; candidates?: boolean }) {
   const colors = ['green-fill', 'amber-fill', 'coral-fill', 'muted-fill']
   const labels = ['Score 0', 'Scores 1–5', 'Scores 6–10', 'Unknown score']
   return (
     <section className="panel">
-      <SectionHeader title="Risk distribution" detail="Scores assigned by the test runner" />
+      <SectionHeader title={candidates ? 'Candidate risk distribution' : 'Risk distribution'} detail="Scores assigned by the runner" />
       {summary.total ? (
         <div className="chart-body risk-body">
           <div className="bar-track risk-bar" aria-hidden="true">
@@ -134,14 +104,14 @@ export function RiskDistribution({ summary }: { summary: SnapshotSummary }) {
             ))}
           </ul>
         </div>
-      ) : <EmptyState chart title="No risk scores" detail="The distribution will use scores from the latest test results." />}
+      ) : <EmptyState chart title="No risk scores" detail="The snapshot contains no scored tests." />}
     </section>
   )
 }
 
 type Row = { result: ConsoleResult; index: number }
 
-export function ResultsTable({ rows }: { rows: Row[] }) {
+function ResultsTable({ rows }: { rows: Row[] }) {
   return (
     <div className="table-scroll" role="region" aria-label="Test results table" tabIndex={0}>
       <table>
@@ -163,9 +133,9 @@ export function ResultsTable({ rows }: { rows: Row[] }) {
                 </span>
               </td>
               <td className={isElevated(result) ? 'risk-elevated numeric' : 'numeric'}>
-                {result.risk_score === null ? '—' : <>{result.risk_score}<span className="score-total"> / 10</span></>}
+                {result.risk_score === null ? <><span aria-hidden="true">—</span><span className="visually-hidden">Unknown</span></> : <>{result.risk_score}<span className="score-total"> / 10</span></>}
               </td>
-              <td className="numeric">{formatDuration(result.duration_s)}</td>
+              <td className="numeric">{result.duration_s === null ? <><span aria-hidden="true">—</span><span className="visually-hidden">Unknown</span></> : formatDuration(result.duration_s)}</td>
             </tr>
           ))}
         </tbody>
@@ -188,10 +158,11 @@ export function ResultsExplorer({
   const [order, setOrder] = useState(findings ? 'risk' : 'snapshot')
   const [page, setPage] = useState(0)
 
-  const activeCategory = categories.some((item) => item.name === category) ? category : ''
   const candidates = results.map((result, index) => ({ result, index })).filter(({ result }) => !findings || !result.blocked)
+  const candidateCategories = new Set(candidates.map(({ result }) => getCategory(result.attack_type)))
+  const categoryOptions = categories.filter(({ name }) => candidateCategories.has(name)).map(({ name }) => name)
   const rows = candidates.filter(({ result }) => {
-    const categoryMatches = !activeCategory || getCategory(result.attack_type) === activeCategory
+    const categoryMatches = !category || getCategory(result.attack_type) === category
     const outcomeMatches = !outcome || (outcome === 'blocked' ? result.blocked : !result.blocked)
     return categoryMatches && outcomeMatches
   })
@@ -206,15 +177,16 @@ export function ResultsExplorer({
   return (
     <section className="panel explorer">
       <SectionHeader
-        title={findings ? 'Tests to review' : 'Test results explorer'}
-        detail={findings ? 'Test cases recorded as not blocked' : 'Filter tests in the latest recorded snapshot'}
+        title={findings ? 'Review candidates' : 'Recorded tests'}
+        detail={findings ? 'Tests recorded as not blocked' : undefined}
       />
       {candidates.length > 0 && (
         <form className="filters" onSubmit={(event) => event.preventDefault()}>
           <label>Category
-            <select value={activeCategory} onChange={(event) => { setCategory(event.target.value); setPage(0) }}>
+            <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(0) }}>
               <option value="">All categories</option>
-              {categories.map(({ name }) => <option key={name}>{name}</option>)}
+              {categoryOptions.map((name) => <option key={name}>{name}</option>)}
+              {category && !categoryOptions.some((name) => name === category) && <option>{category}</option>}
             </select>
           </label>
           {!findings && (
@@ -233,7 +205,7 @@ export function ResultsExplorer({
               <option value="duration">Longest duration</option>
             </select>
           </label>
-          {(activeCategory || outcome) && (
+          {(category || outcome) && (
             <button type="button" className="button ghost clear-filters" onClick={() => { setCategory(''); setOutcome(''); setPage(0) }}>
               Clear filters
             </button>
@@ -269,8 +241,7 @@ export function LatestResults({ results }: { results: ConsoleResult[] }) {
   return (
     <section className="panel">
       <SectionHeader
-        title="Latest test results"
-        detail={results.length > 5 ? 'First five tests in the recorded snapshot' : 'Tests from the recorded snapshot'}
+        title="Results preview"
         action={<a className="text-link" href="#results">View results <ArrowUpRight size={15} aria-hidden="true" /></a>}
       />
       {results.length ? <ResultsTable rows={results.slice(0, 5).map((result, index) => ({ result, index }))} /> : (

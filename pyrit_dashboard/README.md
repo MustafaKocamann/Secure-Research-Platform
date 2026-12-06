@@ -4,7 +4,7 @@ The console reads the latest PyRIT assessment snapshot and the research service'
 
 ## Run locally
 
-Use Node.js  and install the Python requirements into a separate Python 3.13 environment for the dashboard. Run these commands from the repository root with that environment active.
+Use Node.js 24 or later and install the Python requirements into a separate Python 3.13 environment for the dashboard. Run these commands from the repository root with that environment active.
 
 ```sh
 python -m pip install -r pyrit_dashboard/requirements.txt
@@ -23,7 +23,7 @@ python -m unittest discover -s pyrit_dashboard/tests
 docker build -f pyrit_dashboard/Dockerfile -t secure-research-pyrit .
 ```
 
-The container builds the frontend and serves it from FastAPI at the existing root and port. The browser calls the same-origin `GET /api/console` projection. The projection allows test categories, recorded outcomes, risk scores, timings, runner state and service status. Keep listener access scoped to authorized operators because the original API routes still expose their existing contracts.
+The container builds the shared frontend and serves the Security console from FastAPI at the existing root and port. The browser calls the same-origin `GET /api/console` projection for test categories, recorded outcomes, risk scores, timings, runner state and research API reachability. Keep listener access scoped to authorized operators because the original API routes still expose their existing contracts.
 
 ## What the data represents
 

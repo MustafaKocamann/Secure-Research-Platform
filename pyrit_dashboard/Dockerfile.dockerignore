@@ -4,6 +4,7 @@
 !pyrit_dashboard/requirements.txt
 !pyrit_dashboard/frontend/
 !pyrit_dashboard/frontend/index.html
+!pyrit_dashboard/frontend/research.html
 !pyrit_dashboard/frontend/package.json
 !pyrit_dashboard/frontend/package-lock.json
 !pyrit_dashboard/frontend/tsconfig.json
