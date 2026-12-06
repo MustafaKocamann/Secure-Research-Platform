@@ -4,7 +4,7 @@ The console reads the latest PyRIT assessment snapshot and the research service'
 
 ## Run locally
 
-Use Node.js 24 and install the Python requirements into a separate Python 3.13 environment for the dashboard. Run these commands from the repository root with that environment active.
+Use Node.js  and install the Python requirements into a separate Python 3.13 environment for the dashboard. Run these commands from the repository root with that environment active.
 
 ```sh
 python -m pip install -r pyrit_dashboard/requirements.txt
