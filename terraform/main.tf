@@ -80,7 +80,7 @@ variable "app_max_capacity" {
 
 variable "app_cpu" {
   description = "CPU units for app task (1024 = 1 vCPU)"
-  default     = "2048"
+  default     = "1024"
 }
 
 variable "app_memory" {
