@@ -291,6 +291,12 @@ resource "aws_security_group" "ecs_tasks" {
   vpc_id = aws_vpc.main.id
   ingress {
     from_port       = 8000
+    to_port         = 8000
+    protocol        = "tcp"
+    security_groups = [aws_security_group.research_origin.id]
+  }
+  ingress {
+    from_port       = 8000
     to_port         = 8001
     protocol        = "tcp"
     security_groups = [aws_security_group.alb.id]
@@ -816,6 +822,12 @@ resource "aws_ecs_service" "app" {
     container_name   = "app"
     container_port   = 8000
   }
+  load_balancer {
+    target_group_arn = aws_lb_target_group.research_origin.arn
+    container_name   = "app"
+    container_port   = 8000
+  }
+  depends_on = [aws_lb_listener.research_origin]
   lifecycle {
     ignore_changes = [desired_count, task_definition]
   }
