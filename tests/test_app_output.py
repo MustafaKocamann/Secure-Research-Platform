@@ -10,6 +10,14 @@ class OutputTests(unittest.TestCase):
 
         self.assertTrue(pdf.startswith(b"%PDF-"))
 
+    def test_generate_pdf_embeds_a_font_with_turkish_glyphs(self):
+        from reportlab.pdfbase import pdfmetrics
+
+        text = "Çeviri, doğrulama, şüphe ve araştırma"
+        self.assertTrue(generate_pdf(text, text).startswith(b"%PDF-"))
+        for name in ("ResearchTitle", "ResearchText"):
+            self.assertTrue(all(ord(char) in pdfmetrics.getFont(name).face.charToGlyph for char in text))
+
     def test_generate_json_report_includes_metadata_and_report(self):
         created_at = datetime(2026, 12, 6, 12, 0)
 

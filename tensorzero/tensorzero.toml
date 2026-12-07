@@ -11,8 +11,7 @@ model_name = "deepseek-v4.1-flash"
 api_key_location = "env::EVREN_API_KEY"
 
 [models.research_model.providers.openrouter_fallback]
-type = "openai"
-api_base = "https://openrouter.ai/api/v1"
+type = "openrouter"
 model_name = "nvidia/nemotron-3-ultra-550b-a55b:free"
 api_key_location = "env::OPENROUTER_API_KEY"
 
@@ -37,3 +36,13 @@ weight = 1.0
 temperature = 0.5
 max_tokens = 4000
 system_template = "templates/report_write_system.minijinja"
+
+[functions.research_structured]
+type = "json"
+
+[functions.research_structured.variants.primary]
+type = "chat_completion"
+model = "research_model"
+temperature = 0.1
+max_tokens = 8192
+json_mode = "on"

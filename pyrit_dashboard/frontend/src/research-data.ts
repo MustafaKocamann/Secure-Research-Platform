@@ -17,10 +17,30 @@ export interface StructuredResearchReport {
   report: string;
 }
 
+interface ResearchSource {
+  url: string;
+  title: string;
+  summary: string;
+}
+
+interface ResearchVerification {
+  score: number;
+  verified: boolean;
+  claims: {
+    claim: string;
+    status: "supported" | "contradicted" | "insufficient";
+    evidence: { source: number; quote: string }[];
+  }[];
+}
+
 export type ResearchResult =
   | { status: "pending" }
   | { status: "blocked" | "error"; message: string }
-  | { status: "done"; topic: string; report: string; diff: string | null; structured?: StructuredResearchReport };
+  | {
+      status: "done"; topic: string; report: string; diff: string | null;
+      structured?: StructuredResearchReport; language?: string; sources?: ResearchSource[];
+      verification?: ResearchVerification;
+    };
 
 export interface ResearchSession {
   sessionId: string;
@@ -161,13 +181,16 @@ async function requestJson(path: string, options?: ResearchRequestOptions, body?
 }
 
 export async function submitResearch(
-  { topic, sessionId, format = "text" }: { topic: string; sessionId?: string; format?: ResearchFormat },
+  { topic, sessionId, language, format = "text" }: {
+    topic: string; sessionId?: string; language?: string; format?: ResearchFormat;
+  },
   options?: ResearchRequestOptions,
 ): Promise<ResearchJob> {
   if (sessionId) pathSegment(sessionId, "session ID");
   const data = await requestJson("/research", options, {
     topic,
     output_format: format,
+    ...(language ? { language } : {}),
     ...(sessionId ? { session_id: sessionId } : {}),
   });
   if (!isResearchId(data.job_id) || typeof data.session_id !== "string" || !data.session_id) throw invalidResponse();
@@ -178,6 +201,38 @@ function readStructuredReport(value: unknown): StructuredResearchReport {
   const data = readRecord(value);
   if (!isResearchId(data.job_id)) throw invalidResponse();
   return { jobId: data.job_id, topic: readString(data.topic), createdAt: readString(data.created_at), report: readString(data.report) };
+}
+
+function readSources(value: unknown): ResearchSource[] {
+  if (!Array.isArray(value)) throw invalidResponse();
+  return value.map((item: unknown) => {
+    const { url, title, summary } = readRecord(item);
+    const href = readString(url);
+    if (!/^https?:\/\//i.test(href)) throw invalidResponse();
+    return { url: href, title: readString(title), summary: readString(summary) };
+  });
+}
+
+function readVerification(value: unknown): ResearchVerification {
+  const { score, verified, claims } = readRecord(value);
+  if (typeof verified !== "boolean" || !Array.isArray(claims)) throw invalidResponse();
+  return {
+    score: readNumber(score, 1),
+    verified,
+    claims: claims.map((value: unknown) => {
+      const { claim, status, evidence } = readRecord(value);
+      if ((status !== "supported" && status !== "contradicted" && status !== "insufficient") ||
+        !Array.isArray(evidence)) throw invalidResponse();
+      return {
+        claim: readString(claim), status,
+        evidence: evidence.map((value: unknown) => {
+          const { source, quote } = readRecord(value);
+          if (typeof source !== "number" || !Number.isInteger(source) || source < 1 || source > 5) throw invalidResponse();
+          return { source, quote: readString(quote) };
+        }),
+      };
+    }),
+  };
 }
 
 export async function fetchResearchResult(jobId: string, options?: ResearchRequestOptions): Promise<ResearchResult> {
@@ -195,6 +250,9 @@ export async function fetchResearchResult(jobId: string, options?: ResearchReque
         topic: readString(data.topic),
         report: readString(data.report),
         diff: data.diff == null ? null : readString(data.diff),
+        ...(data.language === undefined ? {} : { language: readString(data.language) }),
+        ...(data.sources === undefined ? {} : { sources: readSources(data.sources) }),
+        ...(data.verification === undefined ? {} : { verification: readVerification(data.verification) }),
         ...(data.structured === undefined ? {} : { structured: readStructuredReport(data.structured) }),
       };
     default:

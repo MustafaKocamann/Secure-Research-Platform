@@ -46,7 +46,7 @@ variable "tensorzero_image" {
 }
 
 variable "api_key" {
-  description = "API key for authenticating requests to the research agent"
+  description = "Administrator API key for the research agent"
   sensitive   = true
   default     = ""
 }
@@ -63,8 +63,8 @@ variable "openrouter_api_key" {
   sensitive   = true
 }
 
-variable "langsmith_api_key" {
-  description = "API key for LangSmith tracing and report evaluation"
+variable "tavily_api_key" {
+  description = "Tavily Search API key"
   type        = string
   sensitive   = true
 }
@@ -681,9 +681,7 @@ resource "aws_secretsmanager_secret_version" "config" {
     FALLBACK_LLM_MODEL    = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
     # Observability
-    LANGSMITH_API_KEY = var.langsmith_api_key
-    LANGCHAIN_PROJECT = "research-agent"
-    LANGSMITH_DATASET = "research-agent-reports"
+    TAVILY_API_KEY = var.tavily_api_key
 
     # Auth
     API_KEY = var.api_key

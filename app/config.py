@@ -2,7 +2,9 @@ import os
 import socket
 import boto3
 import json
+from dotenv import dotenv_values
 from functools import lru_cache
+from pathlib import Path
 
 
 @lru_cache(maxsize=1)
@@ -30,7 +32,11 @@ class Config:
         self.tensorzero_url: str = data["TENSORZERO_URL"]
 
         # Auth
-        self.api_key: str = data.get("API_KEY", "")
+        self.api_key: str = os.environ.get("RESEARCH_ADMIN_API_KEY") or data.get("API_KEY", "")
+        local_env = dotenv_values(Path(__file__).resolve().parents[1] / ".env", interpolate=False)
+        self.tavily_api_key: str = (
+            os.environ.get("TAVILY_API_KEY") or local_env.get("TAVILY_API_KEY") or data.get("TAVILY_API_KEY") or ""
+        )
 
         # LLM providers
         self.primary_llm_provider: str = data.get("PRIMARY_LLM_PROVIDER", "evren")
@@ -48,11 +54,6 @@ class Config:
         )
         self.fallback_llm_api_key: str = data.get("OPENROUTER_API_KEY", "")
 
-        # LangSmith tracing
-        self.langsmith_api_key: str = data.get("LANGSMITH_API_KEY", "")
-        self.langchain_project: str = data.get("LANGCHAIN_PROJECT", "research-agent")
-        self.langsmith_dataset: str = data.get("LANGSMITH_DATASET", "research-agent-reports")
-
         # Semantic cache
         self.cache_ttl: int = int(data.get("CACHE_TTL", 3600))
         self.cache_similarity_threshold: float = float(data.get("CACHE_SIMILARITY_THRESHOLD", 0.85))
@@ -66,7 +67,6 @@ class Config:
         self.ltm_days: int = int(data.get("LTM_DAYS", 7))
         self.ltm_threshold: float = float(data.get("LTM_THRESHOLD", 0.88))
         self.ltm_diff_threshold: float = float(data.get("LTM_DIFF_THRESHOLD", 0.7))
-        self.ivfflat_lists: int = int(data.get("IVFFLAT_LISTS", 100))
 
         # Job queue
         self.stream_key: str = data.get("STREAM_KEY", "research:jobs")
@@ -94,9 +94,3 @@ class Config:
         # DB connection pool
         self.db_pool_min: int = int(data.get("DB_POOL_MIN", 2))
         self.db_pool_max: int = int(data.get("DB_POOL_MAX", 10))
-
-        if self.langsmith_api_key:
-            os.environ["LANGCHAIN_TRACING_V2"] = "true"
-            os.environ["LANGCHAIN_API_KEY"] = self.langsmith_api_key
-            os.environ["LANGCHAIN_PROJECT"] = self.langchain_project
-            os.environ["LANGCHAIN_ENDPOINT"] = "https://api.smith.langchain.com"

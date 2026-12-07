@@ -29,6 +29,6 @@ The container builds the shared frontend and serves the Security console from Fa
 
 - **Overview and results** show the most recent snapshot stored in Redis. The service replaces the snapshot on each completed run and sets a seven-day expiry.
 - **Findings review** prioritizes tests marked as not blocked. An elevated-risk candidate has a runner score of at least 6. Confirmation and severity assessment depend on separate review.
-- **Recorded block rate** is the share of test rows marked blocked by the runner. It can include request errors and short responses. Bedrock input or output attribution would require structured decisions from the research API. The research pipeline's LangSmith quality scores are separate.
+- **Recorded block rate** is the share of test rows marked blocked by the runner. It can include request errors and short responses. The Research API's report quality scores come from TensorZero.
 - **Execution** shows the current process state. Campaigns, trends, regression and historical runs need persistent run IDs, timestamps and baseline metadata. The weekly EventBridge rule targets the dashboard ECS task, whose container command starts Uvicorn. Scheduled-run status needs execution records from the scheduler.
 

@@ -1,15 +1,17 @@
 import asyncio
+import json
 import uuid
 import logging
-import traceback
+from collections.abc import Coroutine
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, Request, Depends
+from typing import Annotated, Literal
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.responses import FileResponse, Response, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 import redis.asyncio as aioredis
 
 logging.basicConfig(
@@ -20,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 from app.config import Config
 from app.pool import init_pool, close_pool
-from app.auth import require_api_key
+from app.auth import Authenticated, require_admin, router as auth_router
 from app.cache import cache_get, cache_set
 from app.guardrails import validate_input, validate_output
 from app.memory import session_add, session_get, ltm_search, ltm_search_related, ltm_store, ltm_diff, db_migrate
@@ -28,15 +30,30 @@ from app.queue import push_job, get_result, set_result, ensure_group, consume_jo
 from app.agents import build_graph, ResearchState
 from app.output import generate_pdf, generate_json_report
 from app.eval import evaluate_report, run_batch_evaluation, fetch_recent_topics
+from app.tavily import SearchUnavailable
+from app.tensorzero import InferenceContext, usage_totals
 
-config = Config()
+config: Config
 redis_client: aioredis.Redis = None
 graph = None
+background_tasks: set[asyncio.Task] = set()
 
 
-async def _rate_limit(request: Request) -> None:
-    client_ip = request.client.host
-    key = f"ratelimit:{client_ip}"
+def _background(work: Coroutine) -> asyncio.Task:
+    async def run():
+        try:
+            await work
+        except Exception as exc:
+            logger.error("Background work failed (%s)", type(exc).__name__)
+
+    task = asyncio.create_task(run())
+    background_tasks.add(task)
+    task.add_done_callback(background_tasks.discard)
+    return task
+
+
+async def _rate_limit(principal: Authenticated) -> None:
+    key = f"tenant:{principal.user_id}:ratelimit"
     count = await redis_client.incr(key)
     if count == 1:
         await redis_client.expire(key, config.rate_limit_window)
@@ -45,12 +62,11 @@ async def _rate_limit(request: Request) -> None:
 
 
 async def _worker_loop():
-    await ensure_group(redis_client, config)
     while True:
         try:
             jobs = await consume_jobs(redis_client, config)
             for job in jobs:
-                asyncio.create_task(_process_job(job["data"], job["msg_id"]))
+                _background(_process_job(job["data"], job["msg_id"]))
         except Exception:
             await asyncio.sleep(1)
 
@@ -59,88 +75,84 @@ async def _process_job(data: dict, msg_id: str):
     job_id = data["job_id"]
     topic = data["topic"]
     session_id = data["session_id"]
+    user_id = data["user_id"]
+    context = InferenceContext(user_id, session_id, job_id)
     output_format = data.get("output_format", "text")
     log = logging.getLogger(f"job.{job_id[:8]}")
     try:
-        log.info(f"Starting job for topic: {topic}")
-
-        # Fetch session history before any branch — agent always receives it
-        session_history = await session_get(redis_client, session_id)
-
-        cached = await cache_get(redis_client, config, topic)
-        if cached:
-            log.info("Cache hit")
-            report_text = cached
-        else:
-            ltm_hit = await ltm_search(config, topic)
-            if ltm_hit:
-                log.info("LTM hit")
-                report_text = ltm_hit["report"]
-            else:
-                log.info("Running multi-agent pipeline")
-                # Find a related (not identical) previous report for the writer to reference
-                ltm_context = await ltm_search_related(config, topic) or ""
-                if ltm_context:
-                    log.info("Found related LTM context for writer agent")
-                state = ResearchState(
-                    topic=topic,
-                    session_id=session_id,
-                    session_history=session_history,  # agent is now context-aware
-                    ltm_context=ltm_context,           # writer builds on prior research
-                    search_results=[],
-                    summaries=[],
-                    report="",
-                    verified=False,
-                    error="",
-                    iterations=0,
-                )
-                final_state = await graph.ainvoke(state)
-                report_text = final_state["report"]
-                ok, reason = await validate_output(config, report_text)
-                if not ok:
-                    await set_result(redis_client, config, job_id, {"status": "blocked", "error": reason})
-                    await ack_job(redis_client, config, msg_id)
-                    return
-                await ltm_store(config, topic, report_text, job_id)
-                await cache_set(redis_client, config, topic, report_text)
-
-        await session_add(redis_client, config, session_id, "assistant", report_text[:config.session_content_truncate])
-        diff = await ltm_diff(topic)
-        result: dict = {"status": "done", "topic": topic, "report": report_text, "diff": diff}
-
-        # Per-query evaluation runs automatically on every job
-        asyncio.create_task(evaluate_report(config, job_id, topic, report_text))
+        log.info("Starting research job")
+        history = await session_get(redis_client, user_id, session_id)
+        previous = await cache_get(redis_client, config, user_id, topic)
+        if not previous:
+            match = await ltm_search(config, user_id, topic)
+            previous = match["report"] if match else await ltm_search_related(config, user_id, topic)
+        language = data.get("language", "en")
+        final_state = await graph.ainvoke(ResearchState(
+            topic=topic, context=context, language=language,
+            session_history=history, ltm_context=previous or "",
+        ))
+        report_text = final_state["report"]
+        verification = final_state["verification"]
+        sources = [source.model_dump(mode="json") for source in final_state["sources"]]
+        evidence = verification.model_dump(mode="json")
+        ok, reason = await validate_output(
+            config, json.dumps({"report": report_text, "sources": sources, "verification": evidence}, ensure_ascii=False),
+        )
+        if not ok:
+            await set_result(redis_client, config, user_id, job_id, {"status": "blocked", "error": reason})
+            return
+        await ltm_store(user_id, topic, report_text, job_id)
+        if verification.verified:
+            await cache_set(redis_client, config, user_id, topic, report_text)
+        await session_add(redis_client, config, user_id, session_id, "assistant", report_text[:config.session_content_truncate])
+        result = {
+            "status": "done", "topic": topic, "report": report_text,
+            "diff": await ltm_diff(user_id, topic), "session_id": session_id,
+            "language": language, "sources": sources, "verification": evidence,
+        }
 
         if output_format == "pdf":
             pdf_bytes = generate_pdf(topic, report_text)
             result["pdf_base64"] = __import__("base64").b64encode(pdf_bytes).decode()
         elif output_format == "json":
             result["structured"] = generate_json_report(topic, report_text, job_id, datetime.utcnow())
+            result["structured"].update(language=language, sources=sources, verification=result["verification"])
 
-        await set_result(redis_client, config, job_id, result)
+        await set_result(redis_client, config, user_id, job_id, result)
+        _background(evaluate_report(config, context, topic, report_text))
         log.info("Job completed successfully")
+    except SearchUnavailable as exc:
+        await set_result(redis_client, config, user_id, job_id, {"status": "error", "error": str(exc)})
     except Exception as e:
-        log.error(f"Job failed: {traceback.format_exc()}")
-        await set_result(redis_client, config, job_id, {"status": "error", "error": str(e)})
+        log.error("Job failed (%s)", type(e).__name__)
+        await set_result(redis_client, config, user_id, job_id, {"status": "error", "error": "Research could not complete."})
     finally:
         await ack_job(redis_client, config, msg_id)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global redis_client, graph
+    global config, redis_client, graph
+    config = Config()
     redis_client = await aioredis.from_url(config.redis_url, decode_responses=True)
     await init_pool(config)
-    await db_migrate(config)
+    await db_migrate()
+    await ensure_group(redis_client, config)
     graph = build_graph(config)
     app.state.config = config
-    asyncio.create_task(_worker_loop())
-    yield
-    await redis_client.aclose()
-    await close_pool()
+    worker = asyncio.create_task(_worker_loop())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+        await asyncio.gather(*background_tasks, return_exceptions=True)
+        await redis_client.aclose()
+        await close_pool()
 
 
 app = FastAPI(title="Research Agent API", lifespan=lifespan)
+app.include_router(auth_router)
 FRONTEND_DIST = Path(__file__).resolve().parents[1] / "pyrit_dashboard" / "frontend" / "dist"
 if (FRONTEND_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="research-assets")
@@ -153,10 +165,16 @@ app.add_middleware(
 )
 
 
+Topic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+SessionId = Annotated[str, StringConstraints(max_length=128, pattern=r"^[^/\\\x00-\x1f\x7f]*$")]
+Language = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$")]
+
+
 class ResearchRequest(BaseModel):
-    topic: str
-    session_id: str = ""
-    output_format: str = "text"
+    topic: Topic
+    session_id: SessionId = ""
+    output_format: Literal["text", "pdf", "json"] = "text"
+    language: Language = "en"
 
 
 @app.get("/", include_in_schema=False)
@@ -185,41 +203,43 @@ async def health():
     }
 
 
-@app.post("/research", dependencies=[Depends(require_api_key), Depends(_rate_limit)])
-async def start_research(req: ResearchRequest):
+@app.post("/research", dependencies=[Depends(_rate_limit)])
+async def start_research(req: ResearchRequest, principal: Authenticated):
     ok, reason = await validate_input(config, req.topic)
     if not ok:
         raise HTTPException(status_code=400, detail=reason)
     session_id = req.session_id or str(uuid.uuid4())
-    await session_add(redis_client, config, session_id, "user", req.topic)
-    job_id = await push_job(redis_client, config, req.topic, session_id, req.output_format)
+    await session_add(redis_client, config, principal.user_id, session_id, "user", req.topic)
+    job_id = await push_job(
+        redis_client, config, principal.user_id, req.topic, session_id, req.output_format, req.language.lower(),
+    )
     return {"job_id": job_id, "session_id": session_id}
 
 
-@app.get("/result/{job_id}", dependencies=[Depends(require_api_key)])
-async def get_job_result(job_id: str):
-    result = await get_result(redis_client, config, job_id)
+@app.get("/result/{job_id}")
+async def get_job_result(job_id: uuid.UUID, principal: Authenticated):
+    result = await get_result(redis_client, principal.user_id, str(job_id))
     if result is None:
         return {"status": "pending"}
     return result
 
 
-@app.get("/session/{session_id}", dependencies=[Depends(require_api_key)])
-async def get_session(session_id: str):
-    messages = await session_get(redis_client, session_id)
+@app.get("/session/{session_id}")
+async def get_session(session_id: SessionId, principal: Authenticated):
+    messages = await session_get(redis_client, principal.user_id, session_id)
     return {"session_id": session_id, "messages": messages}
 
 
-@app.get("/diff", dependencies=[Depends(require_api_key)])
-@app.get("/diff/{topic}", dependencies=[Depends(require_api_key)])
-async def report_diff(topic: str):
-    diff = await ltm_diff(topic)
+@app.get("/diff")
+@app.get("/diff/{topic}")
+async def report_diff(topic: Topic, principal: Authenticated):
+    diff = await ltm_diff(principal.user_id, topic)
     return {"topic": topic, "diff": diff or "No previous report found."}
 
 
-@app.get("/result/{job_id}/pdf", dependencies=[Depends(require_api_key)])
-async def download_pdf(job_id: str):
-    result = await get_result(redis_client, config, job_id)
+@app.get("/result/{job_id}/pdf")
+async def download_pdf(job_id: uuid.UUID, principal: Authenticated):
+    result = await get_result(redis_client, principal.user_id, str(job_id))
     if not result or result.get("status") != "done":
         raise HTTPException(status_code=404, detail="Report not ready")
     pdf_bytes = generate_pdf(result.get("topic", "Report"), result["report"])
@@ -230,12 +250,12 @@ async def download_pdf(job_id: str):
     )
 
 
-@app.get("/stats", dependencies=[Depends(require_api_key)])
+@app.get("/stats", dependencies=[Depends(require_admin)])
 async def stats():
     info = await redis_client.info()
     keys = await redis_client.dbsize()
-    cache_keys = len([k async for k in redis_client.scan_iter("semantic:*")])
-    session_keys = len([k async for k in redis_client.scan_iter("session:*")])
+    cache_keys = len([k async for k in redis_client.scan_iter("tenant:*:semantic:*")])
+    session_keys = len([k async for k in redis_client.scan_iter("tenant:*:session:*")])
     return {
         "redis": {
             "total_keys": keys,
@@ -250,23 +270,33 @@ async def stats():
     }
 
 
-@app.get("/evaluate/{job_id}", dependencies=[Depends(require_api_key)])
-async def evaluate_job(job_id: str):
-    result = await get_result(redis_client, config, job_id)
+@app.get("/evaluate/{job_id}", dependencies=[Depends(_rate_limit)])
+async def evaluate_job(job_id: uuid.UUID, principal: Authenticated):
+    result = await get_result(redis_client, principal.user_id, str(job_id))
     if not result or result.get("status") != "done":
         raise HTTPException(status_code=404, detail="Job not done yet")
-    scores = await evaluate_report(config, job_id, result["topic"], result["report"])
+    context = InferenceContext(principal.user_id, result.get("session_id") or "legacy", str(job_id))
+    scores = await evaluate_report(config, context, result["topic"], result["report"])
     return {"job_id": job_id, "topic": result["topic"], "scores": scores}
 
 
 class BatchEvalRequest(BaseModel):
-    topics: list[str] = []
+    topics: list[Topic] = Field(default_factory=list, max_length=10)
 
 
-@app.post("/run-evaluation", dependencies=[Depends(require_api_key)])
-async def trigger_batch_evaluation(req: BatchEvalRequest):
-    topics = req.topics if req.topics else await fetch_recent_topics()
+@app.post("/run-evaluation", dependencies=[Depends(_rate_limit)])
+async def trigger_batch_evaluation(req: BatchEvalRequest, principal: Authenticated):
+    topics = req.topics if req.topics else await fetch_recent_topics(principal.user_id)
     if not topics:
         raise HTTPException(status_code=400, detail="No topics found. Submit at least one research job first.")
-    asyncio.create_task(run_batch_evaluation(config, graph, topics))
-    return {"message": "Batch evaluation started in background", "topics": len(topics)}
+    session_id = str(uuid.uuid4())
+    _background(run_batch_evaluation(config, graph, principal.user_id, session_id, topics))
+    return {"message": "Batch evaluation started in background", "topics": len(topics), "session_id": session_id}
+
+
+@app.get("/usage")
+async def get_usage(principal: Authenticated, session_id: SessionId | None = None):
+    return {
+        "user_id": principal.user_id, "session_id": session_id,
+        **await usage_totals(principal.user_id, session_id),
+    }

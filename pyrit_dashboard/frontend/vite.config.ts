@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api/console': 'http://127.0.0.1:8001',
-      '^/(health|research|result|session|diff|evaluate|stats|docs|openapi\\.json)(/|[?]|$)': 'http://127.0.0.1:8000',
+      '^/(health|research|result|session|diff|evaluate|run-evaluation|stats|auth|usage|docs|openapi\\.json)(/|[?]|$)': 'http://127.0.0.1:8000',
     },
   },
 })

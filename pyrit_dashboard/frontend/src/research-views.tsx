@@ -34,8 +34,13 @@ export function ResearchForm({ topic, setTopic, format, setFormat, sessionId, se
       <form onSubmit={onSubmit}>
         <div className="panel-body form-stack">
           <label className="field">Research topic
-            <textarea value={topic} onChange={(event) => setTopic(event.target.value)} required rows={5}
+            <textarea value={topic} onChange={(event) => setTopic(event.target.value)} required rows={5} maxLength={2000}
               placeholder="e.g. Summarize current methods for measuring model calibration." />
+          </label>
+          <label className="field">Report language code
+            <input name="language" defaultValue="en" pattern="[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}"
+              autoComplete="off" spellCheck={false} aria-describedby="report-language-hint" />
+            <span id="report-language-hint" className="support-text">Use a code such as en, tr, or de.</span>
           </label>
           <fieldset className="format-field">
             <legend>Output format</legend>
@@ -117,6 +122,25 @@ export function ReportReader({ jobId, result, apiKey }: {
             <pre className="report-text">{result.report}</pre>
           </div>
         </section>
+        {result.verification && <section className="panel">
+          <SectionHeader title="Source verification" />
+          <div className="panel-body form-stack">
+            <p>{scoreFormat.format(result.verification.score * 100)}% of reviewed claims supported.{' '}
+              {result.verification.verified ? 'Verified against excerpts.' : 'Verification incomplete.'}</p>
+            {!!result.sources?.length && <ol>
+              {result.sources.map((source) => <li key={source.url}>
+                <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+              </li>)}
+            </ol>}
+            {!!result.verification.claims.length && <details>
+              <summary>Reviewed claims</summary>
+              <ul>{result.verification.claims.map(({ claim, status, evidence }) => <li key={claim}>
+                <strong>{status}</strong> {claim}
+                {evidence.map(({ source, quote }, index) => <blockquote key={index}>[{source}] {quote}</blockquote>)}
+              </li>)}</ul>
+            </details>}
+          </div>
+        </section>}
         <section className="panel">
           <SectionHeader title="Version comparison" detail="Changes from the previous report for this topic" />
           {result.diff ? <pre className="diff-text">{result.diff}</pre> :
@@ -133,7 +157,8 @@ export function ReportReader({ jobId, result, apiKey }: {
             <button type="button" className="button" onClick={() => download(new Blob([result.report], { type: 'text/plain;charset=utf-8' }), `${jobId}.txt`)}><Download size={16} aria-hidden="true" />Download text</button>
             {structured && <button type="button" className="button" onClick={() => {
               const { jobId: job_id, createdAt: created_at, topic, report } = structured
-              download(new Blob([JSON.stringify({ job_id, topic, created_at, report }, null, 2)], { type: 'application/json' }), `${jobId}.json`)
+              const { language, sources, verification } = result
+              download(new Blob([JSON.stringify({ job_id, topic, created_at, report, language, sources, verification }, null, 2)], { type: 'application/json' }), `${jobId}.json`)
             }}><Download size={16} aria-hidden="true" />Download JSON</button>}
             {pdf.isError && <Notice title="PDF unavailable">{pdf.error.message}</Notice>}
           </div>

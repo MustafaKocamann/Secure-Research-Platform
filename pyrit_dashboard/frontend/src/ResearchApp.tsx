@@ -127,7 +127,8 @@ function Workspace({ apiKey, openAccess, topic, setTopic, format, setFormat, ses
     event.preventDefault()
     const submittedTopic = topic.trim()
     if (start.isPending || !submittedTopic) return
-    start.mutate({ topic: submittedTopic, sessionId: sessionId.trim() || undefined, format }, {
+    const language = String(new FormData(event.currentTarget).get('language') || 'en').trim()
+    start.mutate({ topic: submittedTopic, sessionId: sessionId.trim() || undefined, format, language }, {
       onSuccess: (queued) => {
         setLastSession(queued.sessionId)
         setSessionLookup(queued.sessionId)
