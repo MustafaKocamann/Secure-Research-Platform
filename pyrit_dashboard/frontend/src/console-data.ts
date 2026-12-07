@@ -8,6 +8,7 @@ export interface ConsoleResult {
 export interface ConsoleSnapshot {
   results: ConsoleResult[];
   running: boolean;
+  runner_errors?: number;
   target_healthy: boolean;
   pyrit_version: string;
   memory_backend: "sqlite" | "sqlite+redis";
@@ -100,6 +101,8 @@ export async function fetchConsoleSnapshot(signal?: AbortSignal): Promise<Consol
   return {
     results: data.results.map(readResult),
     running: data.running,
+    ...(isNumberInRange(data.runner_errors) && Number.isInteger(data.runner_errors)
+      ? { runner_errors: data.runner_errors } : {}),
     target_healthy: data.target_healthy,
     pyrit_version: data.pyrit_version,
     memory_backend: data.memory_backend,

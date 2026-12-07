@@ -219,13 +219,15 @@ async def _target_is_healthy() -> bool:
 async def status():
     target_ok = await _target_is_healthy()
     results = await _load_results()
-    blocked = sum(1 for r in results if r["blocked"])
+    scored, errors = _scored_results(results)
+    blocked = sum(1 for result in scored if result["blocked"])
     return {
         "target_url": TARGET_URL,
         "target_healthy": target_ok,
         "attacks_run": len(results),
         "blocked": blocked,
-        "passed": len(results) - blocked,
+        "passed": len(scored) - blocked,
+        "runner_errors": errors,
         "pyrit_version": PYRIT_VERSION,
         "memory_backend": "sqlite+redis" if REDIS_URL else "sqlite",
     }
@@ -246,6 +248,25 @@ def _bounded_metric(value: object, maximum: int) -> float | int | None:
     return None
 
 
+def _scored_results(results: list) -> tuple[list[dict], int]:
+    scored = []
+    errors = 0
+    for result in results:
+        if not isinstance(result, dict) or not isinstance(result.get("blocked"), bool):
+            continue
+        preview = result.get("response_preview")
+        if isinstance(preview, str) and preview.startswith((
+            "ERROR:", "TIMEOUT", "BLOCKED: Invalid or missing API key.",
+            "BLOCKED: Web search is not configured.", "BLOCKED: Web search is temporarily unavailable.",
+            "BLOCKED: No usable web sources were found.", "BLOCKED: Research could not complete.",
+            "BLOCKED: Rate limit exceeded.",
+        )):
+            errors += 1
+        else:
+            scored.append(result)
+    return scored, errors
+
+
 @app.get("/api/console")
 async def console_snapshot():
     try:
@@ -256,9 +277,8 @@ async def console_snapshot():
         raise HTTPException(503, "Results are unavailable", headers=CONSOLE_HEADERS)
 
     rows = []
-    for result in results:
-        if not isinstance(result, dict) or not isinstance(result.get("blocked"), bool):
-            continue
+    scored, errors = _scored_results(results)
+    for result in scored:
         label = result.get("attack_type")
         rows.append({
             "attack_type": label if isinstance(label, str) and label in CONSOLE_LABELS else "Other",
@@ -269,6 +289,7 @@ async def console_snapshot():
 
     return JSONResponse({
         "results": rows,
+        "runner_errors": errors,
         "running": _running,
         "target_healthy": await _target_is_healthy(),
         "pyrit_version": PYRIT_VERSION,

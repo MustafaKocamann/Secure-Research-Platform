@@ -45,6 +45,7 @@ function Execution({ snapshot, summary, fetchedAt }: { snapshot: ConsoleSnapshot
         <SectionHeader title="Snapshot storage" />
         <dl className="details">
           <div><dt>Tests recorded</dt><dd>{summary.total.toLocaleString()}</dd></div>
+          {!!snapshot.runner_errors && <div><dt>Unscored runner errors</dt><dd>{snapshot.runner_errors.toLocaleString()}</dd></div>}
           <div><dt>Median test duration</dt><dd>{formatDuration(summary.medianDuration)}</dd></div>
           <div><dt>Result retention</dt><dd>{hasRedis ? 'Latest snapshot for up to 7 days' : 'Redis not configured'}</dd></div>
           <div><dt>Last fetched</dt><dd><time dateTime={fetchedAt.toISOString()}>{fetchedAt.toLocaleString()}</time></dd></div>
