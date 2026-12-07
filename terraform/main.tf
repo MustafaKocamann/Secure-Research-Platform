@@ -63,6 +63,12 @@ variable "openrouter_api_key" {
   sensitive   = true
 }
 
+variable "langsmith_api_key" {
+  description = "API key for LangSmith tracing and report evaluation"
+  type        = string
+  sensitive   = true
+}
+
 variable "app_desired_count" {
   description = "Initial number of app ECS tasks"
   default     = 1
@@ -675,7 +681,7 @@ resource "aws_secretsmanager_secret_version" "config" {
     FALLBACK_LLM_MODEL    = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
     # Observability
-    LANGSMITH_API_KEY = "REPLACE_ME"
+    LANGSMITH_API_KEY = var.langsmith_api_key
     LANGCHAIN_PROJECT = "research-agent"
     LANGSMITH_DATASET = "research-agent-reports"
 

@@ -8,7 +8,11 @@ htmlcov/
 
 
 /terraform/*
+!/terraform/main.tf
 !/terraform/research_https.tf
+# Local Terraform variable files may contain credentials.
+/terraform/*.tfvars
+/terraform/*.tfvars.json
 
 /pyrit_dashboard/frontend/node_modules/
 /pyrit_dashboard/frontend/dist/
