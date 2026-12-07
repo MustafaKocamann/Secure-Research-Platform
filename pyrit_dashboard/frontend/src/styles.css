@@ -303,6 +303,9 @@ tbody tr:hover { background: #f8faf7; }
 .outcome { padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
 .outcome.green { background: var(--green-bg); }
 .outcome.amber { background: var(--amber-bg); }
+.fixture-input { min-width: 170px; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; }
+.fixture-input dt { color: var(--muted); }
+.fixture-input dd { overflow-wrap: anywhere; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 15px 21px; border-bottom: 1px solid var(--soft-line); }
 .filters label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 650; }
 .filters select { min-height: 40px; max-width: 100%; padding: 6px 8px; border: 1px solid #ccd7ce; border-radius: 6px; color: var(--text); background: var(--surface); font-size: 13px; }
