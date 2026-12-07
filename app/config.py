@@ -50,7 +50,7 @@ class Config:
             "FALLBACK_LLM_BASE_URL", "https://openrouter.ai/api/v1"
         )
         self.fallback_llm_model: str = data.get(
-            "FALLBACK_LLM_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"
+            "FALLBACK_LLM_MODEL", "openrouter/free"
         )
         self.fallback_llm_api_key: str = data.get("OPENROUTER_API_KEY", "")
 

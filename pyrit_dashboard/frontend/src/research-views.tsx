@@ -116,17 +116,21 @@ export function ReportReader({ jobId, result, apiKey }: {
     <div className="research-grid report-grid">
       <div className="research-aside">
         <section className="panel report-panel">
-          <SectionHeader title="Research report" />
+          <SectionHeader title={result.sources_only ? 'Source excerpts' : 'Research report'} />
           <div className="panel-body report-body">
             <h3>{result.topic}</h3>
+            {!result.sources_only && result.requested_language && result.language !== result.requested_language &&
+              <Notice title="Translation unavailable">The report is shown in English.</Notice>}
             <pre className="report-text">{result.report}</pre>
           </div>
         </section>
         {result.verification && <section className="panel">
           <SectionHeader title="Source verification" />
           <div className="panel-body form-stack">
-            <p>{scoreFormat.format(result.verification.score * 100)}% of reviewed claims supported.{' '}
-              {result.verification.verified ? 'Verified against excerpts.' : 'Verification incomplete.'}</p>
+            {result.verification.status === 'unavailable'
+              ? <p>Source verification is unavailable for this report.</p>
+              : <p>{scoreFormat.format(result.verification.score * 100)}% of reviewed claims supported.{' '}
+                {result.verification.verified ? 'Verified against excerpts.' : 'Verification incomplete.'}</p>}
             {!!result.sources?.length && <ol>
               {result.sources.map((source) => <li key={source.url}>
                 <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
@@ -157,13 +161,13 @@ export function ReportReader({ jobId, result, apiKey }: {
             <button type="button" className="button" onClick={() => download(new Blob([result.report], { type: 'text/plain;charset=utf-8' }), `${jobId}.txt`)}><Download size={16} aria-hidden="true" />Download text</button>
             {structured && <button type="button" className="button" onClick={() => {
               const { jobId: job_id, createdAt: created_at, topic, report } = structured
-              const { language, sources, verification } = result
-              download(new Blob([JSON.stringify({ job_id, topic, created_at, report, language, sources, verification }, null, 2)], { type: 'application/json' }), `${jobId}.json`)
+              const { language, requested_language, sources_only, sources, verification } = result
+              download(new Blob([JSON.stringify({ job_id, topic, created_at, report, language, requested_language, sources_only, sources, verification }, null, 2)], { type: 'application/json' }), `${jobId}.json`)
             }}><Download size={16} aria-hidden="true" />Download JSON</button>}
             {pdf.isError && <Notice title="PDF unavailable">{pdf.error.message}</Notice>}
           </div>
         </section>
-        <section className="panel">
+        {!result.sources_only && <section className="panel">
           <SectionHeader title="Report quality" detail="Scores from the research service’s LLM judges" />
           {scores && <dl className="details score-list">
             {[
@@ -177,7 +181,7 @@ export function ReportReader({ jobId, result, apiKey }: {
               <Sparkles size={16} aria-hidden="true" />{evaluation.isPending ? 'Evaluating…' : scores ? 'Re-evaluate report' : 'Evaluate report'}
             </button>
           </div>
-        </section>
+        </section>}
       </div>
     </div>
   )

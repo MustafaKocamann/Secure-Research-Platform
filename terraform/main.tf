@@ -47,8 +47,13 @@ variable "tensorzero_image" {
 
 variable "api_key" {
   description = "Administrator API key for the research agent"
+  type        = string
   sensitive   = true
-  default     = ""
+
+  validation {
+    condition     = trimspace(var.api_key) != ""
+    error_message = "A Research API administrator key is required."
+  }
 }
 
 variable "evren_api_key" {
@@ -67,6 +72,11 @@ variable "tavily_api_key" {
   description = "Tavily Search API key"
   type        = string
   sensitive   = true
+
+  validation {
+    condition     = trimspace(var.tavily_api_key) != ""
+    error_message = "A Tavily Search API key is required."
+  }
 }
 
 variable "app_desired_count" {
@@ -678,7 +688,7 @@ resource "aws_secretsmanager_secret_version" "config" {
     PRIMARY_LLM_MODEL     = "deepseek-v4.1-flash"
     FALLBACK_LLM_PROVIDER = "openrouter"
     FALLBACK_LLM_BASE_URL = "https://openrouter.ai/api/v1"
-    FALLBACK_LLM_MODEL    = "nvidia/nemotron-3-ultra-550b-a55b:free"
+    FALLBACK_LLM_MODEL    = "openrouter/free"
 
     # Observability
     TAVILY_API_KEY = var.tavily_api_key
@@ -760,7 +770,7 @@ resource "aws_ecs_task_definition" "app" {
         { name = "PRIMARY_LLM_MODEL", value = "deepseek-v4.1-flash" },
         { name = "FALLBACK_LLM_PROVIDER", value = "openrouter" },
         { name = "FALLBACK_LLM_BASE_URL", value = "https://openrouter.ai/api/v1" },
-        { name = "FALLBACK_LLM_MODEL", value = "nvidia/nemotron-3-ultra-550b-a55b:free" }
+        { name = "FALLBACK_LLM_MODEL", value = "openrouter/free" }
       ]
       secrets = [
         { name = "EVREN_API_KEY", valueFrom = "${aws_secretsmanager_secret.config.arn}:EVREN_API_KEY::" },

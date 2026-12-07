@@ -102,3 +102,16 @@ class ResearchAuthTests(unittest.TestCase):
             self.assertEqual(self.client.get("/usage?session_id=same", headers=key).json()["inferences"], 1)
             self.assertEqual(self.client.get("/usage?session_id=same", headers=other_key).json()["inferences"], 0)
             self.assertEqual(self.client.get("/usage", headers={"X-API-Key": "wrong"}).status_code, 401)
+
+    def test_missing_search_configuration_rejects_jobs_before_queueing(self):
+        _, key = self.issue()
+        redis = SimpleNamespace(incr=AsyncMock(return_value=2))
+        with (
+            patch("app.main.redis_client", redis),
+            patch("app.main.config", SimpleNamespace(tavily_api_key="", rate_limit_requests=10), create=True),
+            patch("app.main.push_job") as queue,
+        ):
+            for path, request in (("/research", {"topic": "Mars"}), ("/run-evaluation", {"topics": ["Mars"]})):
+                response = self.client.post(path, headers=key, json=request)
+                self.assertEqual(response.status_code, 503)
+            queue.assert_not_called()

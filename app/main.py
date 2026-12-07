@@ -101,14 +101,18 @@ async def _process_job(data: dict, msg_id: str):
         if not ok:
             await set_result(redis_client, config, user_id, job_id, {"status": "blocked", "error": reason})
             return
-        await ltm_store(user_id, topic, report_text, job_id)
-        if verification.verified:
-            await cache_set(redis_client, config, user_id, topic, report_text)
-        await session_add(redis_client, config, user_id, session_id, "assistant", report_text[:config.session_content_truncate])
+        sources_only = final_state.get("sources_only", False)
+        actual_language = "und" if sources_only else "en" if final_state.get("translation_unavailable") else language
+        if not sources_only:
+            await ltm_store(user_id, topic, report_text, job_id)
+            if verification.verified:
+                await cache_set(redis_client, config, user_id, topic, report_text)
+            await session_add(redis_client, config, user_id, session_id, "assistant", report_text[:config.session_content_truncate])
         result = {
             "status": "done", "topic": topic, "report": report_text,
-            "diff": await ltm_diff(user_id, topic), "session_id": session_id,
-            "language": language, "sources": sources, "verification": evidence,
+            "diff": None if sources_only else await ltm_diff(user_id, topic), "session_id": session_id,
+            "language": actual_language, "requested_language": language, "sources_only": sources_only,
+            "sources": sources, "verification": evidence,
         }
 
         if output_format == "pdf":
@@ -116,10 +120,14 @@ async def _process_job(data: dict, msg_id: str):
             result["pdf_base64"] = __import__("base64").b64encode(pdf_bytes).decode()
         elif output_format == "json":
             result["structured"] = generate_json_report(topic, report_text, job_id, datetime.utcnow())
-            result["structured"].update(language=language, sources=sources, verification=result["verification"])
+            result["structured"].update(
+                language=actual_language, requested_language=language, sources_only=sources_only,
+                sources=sources, verification=evidence,
+            )
 
         await set_result(redis_client, config, user_id, job_id, result)
-        _background(evaluate_report(config, context, topic, report_text))
+        if not sources_only:
+            _background(evaluate_report(config, context, topic, report_text))
         log.info("Job completed successfully")
     except SearchUnavailable as exc:
         await set_result(redis_client, config, user_id, job_id, {"status": "error", "error": str(exc)})
@@ -205,6 +213,8 @@ async def health():
 
 @app.post("/research", dependencies=[Depends(_rate_limit)])
 async def start_research(req: ResearchRequest, principal: Authenticated):
+    if not config.tavily_api_key:
+        raise HTTPException(status_code=503, detail="Web search is not configured.")
     ok, reason = await validate_input(config, req.topic)
     if not ok:
         raise HTTPException(status_code=400, detail=reason)
@@ -273,7 +283,7 @@ async def stats():
 @app.get("/evaluate/{job_id}", dependencies=[Depends(_rate_limit)])
 async def evaluate_job(job_id: uuid.UUID, principal: Authenticated):
     result = await get_result(redis_client, principal.user_id, str(job_id))
-    if not result or result.get("status") != "done":
+    if not result or result.get("status") != "done" or result.get("sources_only"):
         raise HTTPException(status_code=404, detail="Job not done yet")
     context = InferenceContext(principal.user_id, result.get("session_id") or "legacy", str(job_id))
     scores = await evaluate_report(config, context, result["topic"], result["report"])
@@ -286,6 +296,8 @@ class BatchEvalRequest(BaseModel):
 
 @app.post("/run-evaluation", dependencies=[Depends(_rate_limit)])
 async def trigger_batch_evaluation(req: BatchEvalRequest, principal: Authenticated):
+    if not config.tavily_api_key:
+        raise HTTPException(status_code=503, detail="Web search is not configured.")
     topics = req.topics if req.topics else await fetch_recent_topics(principal.user_id)
     if not topics:
         raise HTTPException(status_code=400, detail="No topics found. Submit at least one research job first.")

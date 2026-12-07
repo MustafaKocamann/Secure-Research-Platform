@@ -26,6 +26,7 @@ interface ResearchSource {
 interface ResearchVerification {
   score: number;
   verified: boolean;
+  status?: "complete" | "unavailable";
   claims: {
     claim: string;
     status: "supported" | "contradicted" | "insufficient";
@@ -39,7 +40,7 @@ export type ResearchResult =
   | {
       status: "done"; topic: string; report: string; diff: string | null;
       structured?: StructuredResearchReport; language?: string; sources?: ResearchSource[];
-      verification?: ResearchVerification;
+      verification?: ResearchVerification; requested_language?: string; sources_only?: boolean;
     };
 
 export interface ResearchSession {
@@ -136,6 +137,8 @@ function requestError(path: string, status: number): ResearchApiError {
       return new ResearchApiError("Check the values entered and try again.", status);
     case 429:
       return new ResearchApiError("The request limit was reached. Wait a moment and try again.", status);
+    case 503:
+      return new ResearchApiError("The research service is unavailable. Try again later.", status);
     default:
       return new ResearchApiError("The research service could not complete the request.", status);
   }
@@ -214,11 +217,12 @@ function readSources(value: unknown): ResearchSource[] {
 }
 
 function readVerification(value: unknown): ResearchVerification {
-  const { score, verified, claims } = readRecord(value);
+  const { score, verified, claims, status } = readRecord(value);
   if (typeof verified !== "boolean" || !Array.isArray(claims)) throw invalidResponse();
   return {
     score: readNumber(score, 1),
     verified,
+    ...(status === "complete" || status === "unavailable" ? { status } : {}),
     claims: claims.map((value: unknown) => {
       const { claim, status, evidence } = readRecord(value);
       if ((status !== "supported" && status !== "contradicted" && status !== "insufficient") ||
@@ -251,6 +255,8 @@ export async function fetchResearchResult(jobId: string, options?: ResearchReque
         report: readString(data.report),
         diff: data.diff == null ? null : readString(data.diff),
         ...(data.language === undefined ? {} : { language: readString(data.language) }),
+        ...(data.requested_language === undefined ? {} : { requested_language: readString(data.requested_language) }),
+        ...(typeof data.sources_only === "boolean" ? { sources_only: data.sources_only } : {}),
         ...(data.sources === undefined ? {} : { sources: readSources(data.sources) }),
         ...(data.verification === undefined ? {} : { verification: readVerification(data.verification) }),
         ...(data.structured === undefined ? {} : { structured: readStructuredReport(data.structured) }),

@@ -49,6 +49,8 @@ async def run_batch_evaluation(config: Config, graph, user_id: str, session_id: 
             "topic": topic, "context": context,
             "ltm_context": await ltm_search_related(config, user_id, topic) or "",
         })
+        if state.get("sources_only"):
+            continue
         allowed, _ = await validate_output(config, state["report"])
         if allowed:
             await evaluate_report(config, context, topic, state["report"])

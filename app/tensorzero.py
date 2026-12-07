@@ -84,11 +84,11 @@ async def infer(
 
     async def request():
         async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=5)) as client:
-            response = await client.post(f"{config.tensorzero_url.rstrip('/')}/inference", json=payload)
-            response.raise_for_status()
-            return response
+            return await client.post(f"{config.tensorzero_url.rstrip('/')}/inference", json=payload)
 
     response = await with_retry(request, max_retries=config.llm_max_retries, delay=config.llm_retry_delay)
+    # TensorZero has already applied provider fallback for this inference.
+    response.raise_for_status()
     data = response.json(parse_float=Decimal)
     usage = Usage.model_validate(data.get("usage") or {})
     await get_pool().execute("""

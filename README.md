@@ -20,7 +20,7 @@ docker build -f pyrit_dashboard/Dockerfile -t secure-research-pyrit .
 
 The Research API needs the existing AWS Secrets Manager configuration (`research-agent/config`), Redis, PostgreSQL with pgvector, and access to TensorZero and Bedrock. With these dependencies configured, run `python -m uvicorn app.main:app --port 8000`. See the [PyRIT dashboard README](pyrit_dashboard/README.md) for the second service. The Research API redirects to `/docs` if the frontend build is absent.
 
-For local web search, add `TAVILY_API_KEY` to the ignored root `.env` using `.env.example` as a template. The process environment takes precedence over the local file. AWS deployments read the same key from Secrets Manager. Set `TF_VAR_tavily_api_key` for Terraform-managed secrets, or add the field to the deployed `research-agent/config` secret before an image-only rollout.
+For local web search, add `TAVILY_API_KEY` to the ignored root `.env` using `.env.example` as a template. The process environment takes precedence over the local file. Set `TF_VAR_tavily_api_key` and `TF_VAR_api_key` for Terraform-managed secrets. When editing the deployed `research-agent/config` secret directly, roll the Research ECS tasks after saving so startup reads the new values.
 
 ## Research API keys and usage
 
@@ -28,6 +28,7 @@ Research endpoints require an `X-API-Key`. The existing `API_KEY` in Secrets Man
 
 - The owner or administrator can use `POST /auth/users/{user_id}/rotate` to issue a replacement and invalidate the old key, or `POST /auth/users/{user_id}/revoke` to disable it. Rotation keeps the user's reports, sessions, and usage history. The administrator can rotate a revoked key to restore access.
 - `POST /research` accepts an optional `language` code such as `tr` or `de`. The default is `en`. Completed results include Tavily sources and the claim review. The verification score is the fraction of reviewed claims supported by the retrieved excerpts.
+- When both model routes are unavailable for writing, a completed result can contain source excerpts with `sources_only: true`. The response reports the actual language and the requested language. Verification outages are marked `unavailable`.
 - `GET /usage` returns totals for the authenticated user. Add `?session_id=...` to limit the totals to one session. TensorZero inference requests carry user, session, job, and stage tags. Totals are based on the gateway response. `known_cost_usd` is a decimal string for reported USD costs or `null` when no cost is reported, with a separate count of inferences missing cost.
 - Existing reports and unexpired sessions remain available with the administrator key. New research jobs use a separate Redis stream. Let the old worker finish its queued jobs before an image-only rollout.
 
