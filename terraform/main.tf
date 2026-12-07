@@ -707,7 +707,6 @@ resource "aws_secretsmanager_secret_version" "config" {
     LTM_DAYS                   = "7"
     LTM_THRESHOLD              = "0.88"
     LTM_DIFF_THRESHOLD         = "0.7"
-    LTM_DIFF_LIMIT             = "5"
     IVFFLAT_LISTS              = "100"
     STREAM_KEY                 = "research:jobs"
     CONSUMER_GROUP             = "workers"

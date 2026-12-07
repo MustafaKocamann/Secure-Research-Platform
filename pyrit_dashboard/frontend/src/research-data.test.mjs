@@ -78,10 +78,11 @@ test("sanitizes HTTP and job error responses", async ({ mock }) => {
   assert.deepEqual(await fetchResearchResult(jobId), { status: "error", message: "The research job failed. Submit the topic again to start a new job." });
 });
 
-test("validates IDs and encodes existing session IDs and diff topics as individual path segments", async ({ mock }) => {
+test("validates IDs and encodes comparison topics in the query string", async ({ mock }) => {
+  const comparisonTopic = "CI/CD & Sürüm + #1";
   const responses = [
     { session_id: sessionId, messages: [{ role: "user", content: topic, internal: "ignored" }] },
-    { topic, diff: "No previous report found." },
+    { topic: comparisonTopic, diff: "No previous report found." },
   ];
   const fetchMock = mock.method(globalThis, "fetch", async () => json(responses.shift()));
 
@@ -89,11 +90,10 @@ test("validates IDs and encodes existing session IDs and diff topics as individu
   await assert.rejects(fetchResearchSession(".."), /session ID/);
   await assert.rejects(submitResearch({ topic, sessionId: "a/b" }), /session ID/);
   await assert.rejects(fetchResearchResult("not-a-job-id"), /job ID/);
-  await assert.rejects(fetchResearchDiff("version/a"), /topic/);
   assert.deepEqual(await fetchResearchSession(sessionId), { sessionId, messages: [{ role: "user", content: topic }] });
-  assert.deepEqual(await fetchResearchDiff(topic), { topic, diff: "No previous report found." });
+  assert.deepEqual(await fetchResearchDiff(comparisonTopic), { topic: comparisonTopic, diff: "No previous report found." });
   assert.deepEqual(fetchMock.mock.calls.map(({ arguments: [path] }) => path), [
-    `/session/${encodeURIComponent(sessionId)}`, `/diff/${encodeURIComponent(topic)}`,
+    `/session/${encodeURIComponent(sessionId)}`, "/diff?topic=CI%2FCD+%26+S%C3%BCr%C3%BCm+%2B+%231",
   ]);
 });
 

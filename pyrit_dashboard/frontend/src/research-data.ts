@@ -215,7 +215,8 @@ export async function fetchResearchSession(sessionId: string, options?: Research
 }
 
 export async function fetchResearchDiff(topic: string, options?: ResearchRequestOptions) {
-  const data = await requestJson(`/diff/${pathSegment(topic, "topic for comparison")}`, options);
+  const query = new URLSearchParams({ topic });
+  const data = await requestJson(`/diff?${query}`, options);
   return { topic: readString(data.topic), diff: readString(data.diff) };
 }
 

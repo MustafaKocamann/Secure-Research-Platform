@@ -6,8 +6,6 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
-from app.config import Config
-
 
 def generate_pdf(topic: str, report: str) -> bytes:
     buffer = BytesIO()
@@ -35,9 +33,3 @@ def generate_json_report(
         "created_at": created_at.isoformat(),
         "report": report,
     }
-
-
-async def get_report_diff(config: Config, topic: str) -> str | None:
-    from app.memory import ltm_diff
-
-    return await ltm_diff(config, topic)

@@ -66,7 +66,6 @@ class Config:
         self.ltm_days: int = int(data.get("LTM_DAYS", 7))
         self.ltm_threshold: float = float(data.get("LTM_THRESHOLD", 0.88))
         self.ltm_diff_threshold: float = float(data.get("LTM_DIFF_THRESHOLD", 0.7))
-        self.ltm_diff_limit: int = int(data.get("LTM_DIFF_LIMIT", 5))
         self.ivfflat_lists: int = int(data.get("IVFFLAT_LISTS", 100))
 
         # Job queue

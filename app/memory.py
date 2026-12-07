@@ -96,21 +96,36 @@ async def ltm_search_related(config: Config, topic: str) -> str | None:
         return row["report"] if row else None
 
 
-async def ltm_diff(config: Config, topic: str) -> str | None:
+async def ltm_diff(topic: str) -> str | None:
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT report, created_at FROM reports WHERE topic = $1 ORDER BY created_at DESC LIMIT 2",
+            """
+            WITH latest AS (
+                SELECT id, report, created_at FROM reports
+                WHERE topic = $1
+                ORDER BY created_at DESC, id DESC LIMIT 1
+            ),
+            previous AS (
+                SELECT id, report, created_at FROM reports
+                WHERE topic = $1 AND report <> (SELECT report FROM latest)
+                ORDER BY created_at DESC, id DESC LIMIT 1
+            )
+            SELECT id, report, created_at FROM latest
+            UNION ALL
+            SELECT id, report, created_at FROM previous
+            ORDER BY created_at DESC, id DESC
+            """,
             topic,
         )
-        if len(rows) < 2:
-            return None
-        old_lines = rows[1]["report"].splitlines(keepends=True)
-        new_lines = rows[0]["report"].splitlines(keepends=True)
-        diff_lines = list(difflib.unified_diff(
-            old_lines, new_lines,
-            fromfile=f"previous ({rows[1]['created_at'].date()})",
-            tofile=f"latest ({rows[0]['created_at'].date()})",
-            lineterm="",
-        ))
-        return "\n".join(diff_lines[:config.ltm_diff_limit * 10]) or "No significant changes detected."
+    if len(rows) < 2:
+        return None
+
+    latest, previous = rows
+    return "\n".join(difflib.unified_diff(
+        previous["report"].split("\n"),
+        latest["report"].split("\n"),
+        fromfile=f"previous ({previous['created_at'].date()})",
+        tofile=f"latest ({latest['created_at'].date()})",
+        lineterm="",
+    ))

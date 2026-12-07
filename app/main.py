@@ -26,7 +26,7 @@ from app.guardrails import validate_input, validate_output
 from app.memory import session_add, session_get, ltm_search, ltm_search_related, ltm_store, ltm_diff, db_migrate
 from app.queue import push_job, get_result, set_result, ensure_group, consume_jobs, ack_job
 from app.agents import build_graph, ResearchState
-from app.output import generate_pdf, generate_json_report, get_report_diff
+from app.output import generate_pdf, generate_json_report
 from app.eval import evaluate_report, run_batch_evaluation, fetch_recent_topics
 
 config = Config()
@@ -71,13 +71,11 @@ async def _process_job(data: dict, msg_id: str):
         if cached:
             log.info("Cache hit")
             report_text = cached
-            await ltm_store(config, topic, report_text, str(uuid.uuid4()))
         else:
             ltm_hit = await ltm_search(config, topic)
             if ltm_hit:
                 log.info("LTM hit")
                 report_text = ltm_hit["report"]
-                await ltm_store(config, topic, report_text, str(uuid.uuid4()))
             else:
                 log.info("Running multi-agent pipeline")
                 # Find a related (not identical) previous report for the writer to reference
@@ -103,11 +101,11 @@ async def _process_job(data: dict, msg_id: str):
                     await set_result(redis_client, config, job_id, {"status": "blocked", "error": reason})
                     await ack_job(redis_client, config, msg_id)
                     return
+                await ltm_store(config, topic, report_text, job_id)
                 await cache_set(redis_client, config, topic, report_text)
-                await ltm_store(config, topic, report_text, str(uuid.uuid4()))
 
         await session_add(redis_client, config, session_id, "assistant", report_text[:config.session_content_truncate])
-        diff = await ltm_diff(config, topic)
+        diff = await ltm_diff(topic)
         result: dict = {"status": "done", "topic": topic, "report": report_text, "diff": diff}
 
         # Per-query evaluation runs automatically on every job
@@ -212,9 +210,10 @@ async def get_session(session_id: str):
     return {"session_id": session_id, "messages": messages}
 
 
+@app.get("/diff", dependencies=[Depends(require_api_key)])
 @app.get("/diff/{topic}", dependencies=[Depends(require_api_key)])
 async def report_diff(topic: str):
-    diff = await get_report_diff(config, topic)
+    diff = await ltm_diff(topic)
     return {"topic": topic, "diff": diff or "No previous report found."}
 
 
