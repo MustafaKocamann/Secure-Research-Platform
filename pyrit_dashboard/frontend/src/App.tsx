@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Database, LayoutGrid, ListChecks, RefreshCw, ShieldAlert } from 'lucide-react'
+import { Activity, Database, FlaskConical, LayoutGrid, ListChecks, RefreshCw, ShieldAlert } from 'lucide-react'
 import {
   CategoryOutcomes, formatDuration, LatestResults, Metrics, OutcomeNote, ResultsExplorer, RiskDistribution,
 } from './components'
 import { fetchConsoleSnapshot, summarizeResults } from './console-data'
 import type { ConsoleSnapshot, SnapshotSummary } from './console-data'
+import { RedTeamAssessments } from './RedTeamAssessments'
 import { Notice, PageHeading, SectionHeader, Shell, useHashView } from './ui'
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'findings', label: 'Findings', icon: ShieldAlert },
   { id: 'results', label: 'Test results', icon: ListChecks },
+  { id: 'red-team', label: 'Red Team Attacks', icon: FlaskConical },
   { id: 'execution', label: 'Execution', icon: Activity },
 ] as const
 
@@ -19,6 +21,7 @@ const pages = {
   overview: { title: 'Assessment overview', description: 'Review recorded test outcomes from the latest PyRIT assessment.' },
   findings: { title: 'Findings review', description: 'Prioritize review using recorded outcomes and runner scores.' },
   results: { title: 'Test results', description: 'Inspect the outcomes, runner scores and durations in the latest snapshot.' },
+  'red-team': { title: 'Red Team Attacks', description: 'Check expected defenses against simulated prompt injection and XPIA outcomes.' },
   execution: { title: 'Execution status', description: 'Check runner activity, research service reachability and result storage.' },
 }
 
@@ -53,11 +56,13 @@ function Execution({ snapshot, summary, fetchedAt }: { snapshot: ConsoleSnapshot
 
 export function App() {
   const view = useHashView(viewKeys)
+  const isSynthetic = view === 'red-team'
   const { title, description } = pages[view]
   const label = navigation.find(({ id }) => id === view)!.label
   const snapshotQuery = useQuery({
     queryKey: ['console-snapshot'],
     queryFn: ({ signal }) => fetchConsoleSnapshot(signal),
+    enabled: !isSynthetic,
     refetchInterval: (query) => query.state.data?.running ? 5_000 : 30_000,
   })
 
@@ -88,28 +93,30 @@ export function App() {
       label={label}
       view={view}
       navigation={navigation}
-      status={(
+      status={!isSynthetic && (
         <span className={'health-status ' + status.tone} role="status">
           <i className="status-dot" aria-hidden="true" />{status.label}
         </span>
       )}
     >
-      <PageHeading title={title} description={description} action={refreshButton} />
+      <PageHeading title={title} description={description} action={isSynthetic ? undefined : refreshButton} />
 
-      {snapshotQuery.isError && (
+      {isSynthetic && <RedTeamAssessments />}
+
+      {!isSynthetic && snapshotQuery.isError && (
         <Notice title={snapshot ? 'Snapshot refresh failed' : 'Could not load console data'}>
           {snapshot ? `Showing the snapshot fetched at ${fetchedAt.toLocaleString()}.` : 'Refresh the snapshot to retry the connection.'}
         </Notice>
       )}
 
-      {snapshotQuery.isPending && (
+      {!isSynthetic && snapshotQuery.isPending && (
         <div className="panel loading" role="status">
           <span className="empty-icon"><RefreshCw size={20} aria-hidden="true" /></span>
           <p>Loading assessment snapshot…</p>
         </div>
       )}
 
-      {snapshot && summary && (
+      {!isSynthetic && snapshot && summary && (
         <>
           {view === 'overview' && (
             <>
